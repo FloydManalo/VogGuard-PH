@@ -35,11 +35,17 @@ assert rating_for(160, 18638, speed=0.5) == "UNCERTAIN"  # ~11 hr
 assert rating_for(160, 2000, speed=0.5) == "GREEN"       # low flux stays GREEN
 assert rating_for(340, 18638, speed=0.5) == "GREEN"      # blowing away stays GREEN
 
-# 6) SMS messages: right label, and short enough for one text (160 characters)
+# 6) Missing or zero values must never crash or give a false alarm
+assert rating_for(160, 18638, speed=0) == "UNCERTAIN"    # no wind: no crash
+assert rating_for(160, float("nan")) == "UNCERTAIN"      # SO2 is blank, wind points here
+assert rating_for(340, float("nan")) == "GREEN"          # SO2 is blank, wind blows away
+
+# 7) SMS messages: right label, and short enough for one text (160 characters)
 for rating in ("RED", "YELLOW", "UNCERTAIN", "GREEN"):
-    sms = make_sms("Test", rating, 1.5)
+    sms = make_sms("Barangay VIII (Pob.)", rating, 1.5)   # a long barangay name
     assert len(sms) <= 160
 assert "RED" in make_sms("Test", "RED", 1.5)
 assert "YELLOW" in make_sms("Test", "YELLOW", 1.5)
+assert "sprinkler" not in make_sms("Test", "RED", 1.5)   # wetting leaves before vog can add damage
 
 print("All tests passed")

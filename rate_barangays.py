@@ -3,9 +3,10 @@ from math import radians, degrees, sin, cos, atan2, sqrt
 
 CRATER_LAT, CRATER_LON = 14.002, 120.993
 CONE_DEG = 30            # placeholder: how far off the wind line still counts as downwind
-FLUX_YELLOW = 3000       # PRELIMINARY: between highest quiet day (2,730) and lowest vog day (3,355) in 5 events
+FLUX_YELLOW = 3000       # placeholder (tonnes/day): too few same-day SO2 readings to set this properly yet
 FLUX_RED = 10000         # placeholder (tonnes/day), not from a source
 MAX_RELIABLE_HOURS = 3   # placeholder: arrival estimates longer than this are not trusted
+MIN_WIND_SPEED = 0.1     # m/s: used when the wind is 0, so we never divide by zero
 
 
 def bearing_and_distance(lat1, lon1, lat2, lon2):
@@ -25,14 +26,21 @@ def angle_difference(a, b):
 
 
 def rate_barangays(barangays, wind_from, wind_speed, flux):
+    """Give every barangay a rating for one wind reading and one SO2 value."""
     wind_to = (wind_from + 180) % 360
+    wind_speed = max(wind_speed, MIN_WIND_SPEED)
+    flux_is_missing = pd.isna(flux)   # True when the SO2 value is blank
     rows = []
     for _, r in barangays.iterrows():
         bearing, distance = bearing_and_distance(CRATER_LAT, CRATER_LON, r["lat"], r["lon"])
         downwind = angle_difference(bearing, wind_to) <= CONE_DEG
         hours = round(distance * 1000 / wind_speed / 3600, 1)
 
-        if not downwind or flux < FLUX_YELLOW:
+        if not downwind:
+            rating = "GREEN"
+        elif flux_is_missing:
+            rating = "UNCERTAIN"   # the wind points here, but we don't know how much SO2 there is
+        elif flux < FLUX_YELLOW:
             rating = "GREEN"
         elif hours > MAX_RELIABLE_HOURS:
             rating = "UNCERTAIN"
@@ -47,11 +55,11 @@ def rate_barangays(barangays, wind_from, wind_speed, flux):
 
 def make_sms(barangay, rating, hours):
     if rating == "RED":
-        return f"VogGuard RED: Taal vog may reach {barangay} in ~{hours} hr. Run sprinklers or hoses now."
+        return f"VogGuard RED: Taal vog may reach {barangay} in ~{hours} hr. Cover crops now if you can. Rinse leaves with clean water after it clears."
     if rating == "YELLOW":
-        return f"VogGuard YELLOW: Taal vog may reach {barangay} in ~{hours} hr. Prepare pumps and hoses."
+        return f"VogGuard YELLOW: Taal vog may reach {barangay} in ~{hours} hr. Prepare crop covers. Rinse leaves with clean water after it clears."
     if rating == "UNCERTAIN":
-        return f"VogGuard NOTICE: Taal vog possible at {barangay} but wind is light, so timing is unclear. Watch for haze."
+        return f"VogGuard NOTICE: Taal vog possible at {barangay} but timing or strength is unclear. Watch for haze."
     return f"VogGuard GREEN: no vog expected at {barangay}."
 
 
