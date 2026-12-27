@@ -4,6 +4,7 @@ For each day it measures three things:
   1) in_cone_hours   : hours the wind pointed at Amadeo (direction only)
   2) wind_only_hours : hours with a firm alert, after the speed and stability rules
   3) full_model_hours: firm-alert hours when the day's real flux is also used
+                       (only if the flux was measured on that same day)
 Then it compares them with what was actually observed."""
 from datetime import datetime, timedelta
 import pandas as pd
@@ -79,10 +80,13 @@ if __name__ == "__main__":
 
         in_cone = hours_in_cone(barangays, winds)
         wind_only = hours_with_alert(barangays, winds, FLUX_RED)   # flux set high, so only wind decides
-        if pd.notna(ev["flux_t_per_day"]):
+        # PHIVOLCS repeats old SO2 values on days without a new measurement,
+        # so only use the flux if it was really measured on this day.
+        flux_is_same_day = ev["flux_measured_on"] == date
+        if flux_is_same_day:
             full_model = hours_with_alert(barangays, winds, float(ev["flux_t_per_day"]))
         else:
-            full_model = None                                       # no flux recorded for this day
+            full_model = None                                       # no same-day flux for this day
 
         rows.append({
             "date": date,

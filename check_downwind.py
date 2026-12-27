@@ -4,6 +4,7 @@ from math import radians, degrees, sin, cos, atan2, sqrt
 
 CRATER_LAT, CRATER_LON = 14.002, 120.993
 CONE_DEG = 30   # placeholder: how far off the wind line still counts as downwind
+MIN_WIND_SPEED = 0.1   # m/s: used when the wind is 0, so we never divide by zero
 
 
 def bearing_and_distance(lat1, lon1, lat2, lon2):
@@ -25,6 +26,7 @@ def angle_difference(a, b):
 
 def check_downwind(barangays, wind_from, wind_speed):
     wind_to = (wind_from + 180) % 360   # wind is reported as where it comes FROM
+    wind_speed = max(wind_speed, MIN_WIND_SPEED)
     rows = []
     for _, r in barangays.iterrows():
         bearing, distance = bearing_and_distance(CRATER_LAT, CRATER_LON, r["lat"], r["lon"])
